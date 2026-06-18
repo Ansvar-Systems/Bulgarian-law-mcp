@@ -102,11 +102,20 @@ function normalizeSection(raw: string): string {
   return raw.replace(/\s+/g, '').toLowerCase();
 }
 
-function isLikelyChapterHeading(line: string): boolean {
-  return /^(ГЛАВА|Глава|РАЗДЕЛ|Раздел|ОТДЕЛ|Отдел|ПРЕХОДНИ И ЗАКЛЮЧИТЕЛНИ РАЗПОРЕДБИ|ДОПЪЛНИТЕЛНИ РАЗПОРЕДБИ)\b/u.test(line);
+export function isLikelyChapterHeading(line: string): boolean {
+  // The trailing boundary MUST be Unicode-aware. JavaScript `\b` is ASCII-only
+  // even under the `/u` flag, so it never fires at a Cyrillic-letter ↔ space
+  // boundary — `/Раздел\b/u.test('Раздел І')` is false, which meant real
+  // Bulgarian heading lines (`Раздел І`, `Глава четвърта`, bare `Раздел`, …)
+  // were not recognised and bled into the previous article's body. The negative
+  // lookahead `(?![\p{L}\p{N}])` is the Unicode-correct right word boundary:
+  // it matches only when the keyword is followed by a non-letter/non-digit
+  // (space, punctuation, or end-of-string), so inflected body words such as
+  // "Разделът"/"Главата" are correctly left untouched.
+  return /^(ГЛАВА|Глава|РАЗДЕЛ|Раздел|ОТДЕЛ|Отдел|ПРЕХОДНИ И ЗАКЛЮЧИТЕЛНИ РАЗПОРЕДБИ|ДОПЪЛНИТЕЛНИ РАЗПОРЕДБИ)(?![\p{L}\p{N}])/u.test(line);
 }
 
-function isLikelyChapterSubtitle(line: string): boolean {
+export function isLikelyChapterSubtitle(line: string): boolean {
   if (line.length < 2 || line.length > 140) return false;
   return /^[A-ZА-Я0-9\s.,()\-–]+$/u.test(line);
 }
@@ -134,7 +143,7 @@ function pushProvision(
   });
 }
 
-function extractProvisions(lines: string[]): ParsedProvision[] {
+export function extractProvisions(lines: string[]): ParsedProvision[] {
   const articleRegex = /^Чл\.\s*(\d+[а-яА-Я]?)\.\s*(.*)$/u;
 
   const provisions: ParsedProvision[] = [];
